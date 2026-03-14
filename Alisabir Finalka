@@ -1,0 +1,114 @@
+import json
+import logging
+
+# --- 1. Настройка логирования ---
+# Каждое действие записывается в файл shelter.log
+logging.basicConfig(
+    filename='shelter.log',
+    level=logging.INFO,
+    format='%(asctime)s - %(levelname)s - %(message)s',
+    encoding='utf-8'
+)
+
+
+# --- 2. Иерархия классов (ООП) ---
+class Animal:
+    def __init__(self, name, age, weight):
+        self.name = name
+        self.age = age
+        self.weight = weight
+        self.__health = 100  # Инкапсуляция: приватный атрибут
+
+    def speak(self): return "..."  # Полиморфизм (базовый метод)
+
+    def __str__(self):
+        return f"{self.__class__.__name__}: {self.name}, Возраст: {self.age}"
+
+
+class Dog(Animal):
+    def speak(self): return "Гав!"  # Полиморфизм
+
+
+class Cat(Animal):
+    def speak(self): return "Мяу!"  # Полиморфизм
+
+
+class Parrot(Animal):
+    def speak(self): return "Привет!"  # Полиморфизм
+
+
+# --- 3. Класс Менеджер (Shelter) ---
+class Shelter:
+    def __init__(self):
+        self.animals = []
+        self.load_from_file()  # Загрузка данных при старте
+
+    def add_animal(self, animal):
+        self.animals.append(animal)
+        logging.info(f"Добавлен питомец: {animal.name} ({animal.__class__.__name__})")
+
+    def remove_animal(self, name):
+        animal = next((a for a in self.animals if a.name.lower() == name.lower()), None)
+        if animal:
+            self.animals.remove(animal)
+            logging.info(f"Животное {name} успешно усыновлено")
+            return True
+        logging.error(f"Ошибка: попытка усыновить отсутствующее животное: {name}")
+        return False
+
+    def save_to_file(self):  # Сохранение в JSON
+        data = [{"type": a.__class__.__name__, "name": a.name, "age": a.age, "weight": a.weight} for a in self.animals]
+        with open("shelter.json", "w", encoding="utf-8") as f:
+            json.dump(data, f, ensure_ascii=False, indent=4)
+        logging.info("Данные сохранены в shelter.json")
+
+    def load_from_file(self):  # Загрузка из JSON
+        try:
+            with open("shelter.json", "r", encoding="utf-8") as f:
+                data = json.load(f)
+                classes = {"Dog": Dog, "Cat": Cat, "Parrot": Parrot}
+                for i in data:
+                    if i["type"] in classes:
+                        self.animals.append(classes[i["type"]](i["name"], i["age"], i["weight"]))
+        except FileNotFoundError:
+            logging.info("Файл данных не найден, начинаем с чистого листа.")
+
+
+# --- 4. Консольное меню ---
+def main():
+    s = Shelter()
+    while True:
+        print("\n--- ПРИЮТ ДЛЯ ЖИВОТНЫХ ---")
+        print("1. Показать всех | 2. Добавить | 3. Усыновить | 4. Выход")
+        c = input("Выберите действие: ")
+
+        if c == "1":
+            if not s.animals: print("Приют пуст.")
+            for a in s.animals: print(f"{a} говорит {a.speak()}")
+        elif c == "2":
+            try:
+                t = input("Тип (Dog/Cat/Parrot): ").capitalize()
+                n = input("Имя: ");
+                age = int(input("Возраст: "));
+                w = float(input("Вес: "))
+                cls = {"Dog": Dog, "Cat": Cat, "Parrot": Parrot}.get(t)
+                if cls:
+                    s.add_animal(cls(n, age, w))
+                else:
+                    print("Таких животных нет!")
+            except ValueError:
+                print("Ошибка: введите числа!");
+                logging.error("Ошибка ввода данных пользователем")
+        elif c == "3":
+            if s.remove_animal(input("Имя для усыновления: ")):
+                print("Готово!")
+            else:
+                print("Животное не найдено.")
+        elif c == "4":
+            s.save_to_file()
+            print("Данные сохранены. До свидания!")
+            break
+
+
+if __name__ == "__main__":
+    main()
